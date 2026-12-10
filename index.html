@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Paddy C Harmonica 30-Day Master Suite & Live Tuner</title>
+  <meta name="claude:search" content="A 30-day practice course for a Paddy Richter tuned C harmonica, with a clickable hole chart that plays each note, scale overlays for four positions, and daily lessons with playable drill and etude tabs. Includes a 45-minute practice timer, metronome and progress tracker. Dark green and gold practice-studio look, like a harmonica tab book or method app." />
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #1e293b;
+      --panel-alt: #0f172a;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #10b981;
+      --accent-glow: rgba(16,185,129,0.25);
+      --blow: #0284c7;
+      --draw: #ea580c;
+      --bend: #9333ea;
+      --over: #16a34a;
+      --paddy: #eab308;
+      --border: #334155;
+      --danger: #ef4444;
+      --success: #22c55e;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', 'Segoe UI', system-ui, sans-serif; }
+    body { background: var(--bg); color: var(--text); line-height: 1.55; padding-bottom: 80px; }
+    header {
+      background: linear-gradient(135deg, #064e3b 0%, #0f172a 60%, #1e1b4b 100%);
+      padding: 20px 4%; border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 100;
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px;
+      box-shadow: 0 8px 30px rgba(0,0,0,0.5);
+    }
+    .brand h1 { font-size: 1.45rem; color: #34d399; letter-spacing: -0.3px; }
+    .brand p { font-size: 0.82rem; color: var(--muted); }
+    .stats-bar { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+    .progress-wrap { min-width: 250px; background: rgba(15,23,42,0.85); padding: 10px 14px; border-radius: 10px; border: 1px solid var(--border); }
+    .progress-top { display: flex; justify-content: space-between; font-size: 0.8rem; font-weight: 700; margin-bottom: 6px; }
+    .bar-bg { width: 100%; height: 10px; background: #334155; border-radius: 99px; overflow: hidden; }
+    .bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #10b981, #eab308); transition: width 0.3s ease; }
+    .container { max-width: 1360px; margin: 22px auto; padding: 0 18px; display: grid; gap: 22px; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 20px; box-shadow: 0 4px 20px rgba(0,0,0,0.25); min-width: 0; }
+    .card-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+    .card-header h2 { font-size: 1.15rem; color: #34d399; display: flex; align-items: center; gap: 8px; }
+    .btn {
+      background: #334155; color: var(--text); border: 1px solid #475569; padding: 7px 13px; border-radius: 7px; cursor: pointer; font-size: 0.82rem; font-weight: 600; transition: all 0.15s;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn:hover, .btn.active { background: var(--accent); color: #0b1120; border-color: var(--accent); }
+    .btn-gold { background: #ca8a04; color: #fff; border-color: #eab308; }
+    .btn-gold:hover { background: #eab308; color: #0b1120; }
+    .btn-sm { padding: 4px 9px; font-size: 0.76rem; }
+    .scale-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; align-items: center; }
+    .harp-grid { display: grid; grid-template-columns: 105px repeat(10, minmax(68px, 1fr)); gap: 5px; overflow-x: auto; padding-bottom: 6px; }
+    .cell { padding: 8px 4px; text-align: center; border-radius: 7px; font-size: 0.78rem; font-weight: 700; border: 1px solid rgba(255,255,255,0.08); user-select: none; }
+    .row-lbl { background: var(--panel-alt); color: var(--muted); display: flex; align-items: center; justify-content: center; font-size: 0.72rem; }
+    .hole-hdr { background: #0f172a; color: #38bdf8; font-size: 0.92rem; border: 1px solid #1e3a8a; }
+    .paddy-hdr { background: #422006; color: #fde047; border: 1px solid #eab308; }
+    .note-cell { cursor: pointer; transition: transform 0.1s, filter 0.15s; }
+    .note-cell:hover { transform: translateY(-2px); filter: brightness(1.18); }
+    .note-cell small { display: block; font-size: 0.63rem; font-weight: 400; opacity: 0.88; margin-top: 2px; }
+    .blow { background: var(--blow); }
+    .draw { background: var(--draw); }
+    .bend { background: var(--bend); }
+    .over { background: var(--over); }
+    .paddy-special { background: linear-gradient(135deg, #ca8a04, #ea580c); border: 2px solid #fef08a; color: #fff; }
+    .empty-cell { background: rgba(15,23,42,0.4); color: #475569; font-weight: 400; }
+    .scale-hl { outline: 3px solid #fde047; box-shadow: 0 0 12px rgba(253,224,71,0.75); z-index: 2; }
+    .playing-now { outline: 3px solid #fff !important; transform: scale(1.06); filter: brightness(1.35); }
+    .studio-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 16px; }
+    .tool-box { background: var(--panel-alt); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; }
+    .tuner-readout { display: flex; justify-content: space-between; align-items: center; background: #1e293b; padding: 10px 14px; border-radius: 8px; }
+    .tuner-note { font-size: 1.65rem; font-weight: 800; color: #fde047; }
+    .cents-meter { width: 100%; height: 12px; background: #334155; border-radius: 99px; position: relative; overflow: hidden; }
+    .cents-center { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: #fff; z-index: 2; }
+    .cents-needle { position: absolute; top: 0; bottom: 0; width: 10px; background: var(--accent); border-radius: 99px; left: 50%; transform: translateX(-50%); transition: left 0.08s ease; }
+    .week-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    .days-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(400px, 100%), 1fr)); gap: 18px; }
+    .day-card { background: var(--panel-alt); border: 1px solid var(--border); border-radius: 12px; padding: 18px; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; transition: border 0.2s; }
+    .day-card.done { border-color: var(--accent); background: linear-gradient(180deg, rgba(16,185,129,0.07) 0%, rgba(15,23,42,0.95) 100%); }
+    .day-card.gate { border-color: #f59e0b; }
+    .badge { padding: 3px 9px; border-radius: 99px; font-size: 0.72rem; font-weight: 700; background: #1e293b; color: #38bdf8; }
+    .badge-gate { background: #f59e0b; color: #0b1120; }
+    .section-lbl { font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.5px; color: #34d399; font-weight: 700; margin-top: 6px; }
+    .lesson-text { font-size: 0.83rem; color: #cbd5e1; }
+    .tab-block { background: #1e293b; border-left: 3px solid #34d399; padding: 9px 11px; border-radius: 6px; font-family: 'Consolas', 'Courier New', monospace; font-size: 0.79rem; color: #fde047; white-space: pre-wrap; line-height: 1.45; }
+    .etude-block { border-left-color: #38bdf8; color: #7dd3fc; }
+    .card-foot { display: flex; justify-content: space-between; align-items: center; padding-top: 10px; border-top: 1px solid #1e293b; font-size: 0.8rem; flex-wrap: wrap; gap: 8px; }
+    .bpm-in { width: 58px; background: #1e293b; color: #fff; border: 1px solid #475569; border-radius: 5px; padding: 4px; text-align: center; font-weight: 700; }
+  </style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>🍀 Paddy Richter C Harmonica: 30-Day Master Suite</h1>
+    <p>Complete Biomechanical Syllabus • Live Web-Audio Pitch Tuner • Tab Sequence Synthesizer</p>
+  </div>
+  <div class="stats-bar">
+    <div class="progress-wrap">
+      <div class="progress-top">
+        <span>Curriculum Mastery</span>
+        <span id="prog-txt">0 / 30 Days (0%)</span>
+      </div>
+      <div class="bar-bg"><div class="bar-fill" id="prog-fill"></div></div>
+    </div>
+    <button class="btn" onclick="exportData()">💾 Backup JSON</button>
+  </div>
+</header>
+<div class="container">
+  <section class="card">
+    <div class="card-header">
+      <h2>🎛️ Biofeedback Practice Studio (Live Chromatic Bend Tuner, Timer & Metronome)</h2>
+      <span id="synth-status" style="font-size:0.84rem; color:#fde047;">Click any harmonica hole or "▶ Play Tab" button to hear exact reference pitches</span>
+    </div>
+    <div class="studio-grid">
+      <div class="tool-box">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <strong>🎤 Live Bend & Overblow Tuner</strong>
+          <button class="btn btn-sm" id="mic-btn" onclick="toggleMicTuner()">Start Live Mic Tuner</button>
+        </div>
+        <div class="tuner-readout">
+          <div>
+            <div style="font-size:0.72rem; color:var(--muted);">Detected Pitch</div>
+            <div class="tuner-note" id="tuner-note">—</div>
+          </div>
+          <div style="text-align:right;">
+            <div id="tuner-hz" style="font-size:0.9rem; font-weight:700;">0.0 Hz</div>
+            <div id="tuner-cents" style="font-size:0.78rem; color:var(--muted);">0 cents</div>
+          </div>
+        </div>
+        <div class="cents-meter">
+          <div class="cents-center"></div>
+          <div class="cents-needle" id="cents-needle"></div>
+        </div>
+      </div>
+      <div class="tool-box">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <strong>⏱️ 45-Min Deliberate Practice Timer</strong>
+          <span id="block-phase" class="badge">Block 1: 5m Breath Warmup</span>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin: 4px 0;">
+          <span id="timer-readout" style="font-size:2rem; font-weight:800; color:#34d399; font-variant-numeric:tabular-nums;">45:00</span>
+          <div style="display:flex; gap:6px;">
+            <button class="btn" id="timer-btn" onclick="toggleTimer()">▶ Start</button>
+            <button class="btn" onclick="resetTimer()">↺ Reset</button>
+          </div>
+        </div>
+        <div style="font-size:0.75rem; color:var(--muted);">45m = 5m Breath • 15m Tech Drill • 10m Theory • 15m Etude</div>
+      </div>
+      <div class="tool-box">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <strong>🥁 Precision Metronome</strong>
+          <span style="font-size:0.75rem; color:var(--muted);">4/4 Downbeat Accented</span>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin: 4px 0;">
+          <div style="display:flex; align-items:center; gap:8px;">
+            <input type="number" id="metro-bpm" class="bpm-in" style="width:70px; font-size:1.1rem;" value="85" min="40" max="220" onchange="restartMetronomeIfRunning()" />
+            <span style="font-weight:700;">BPM</span>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button class="btn" id="metro-btn" onclick="toggleMetronome()">▶ Start Click</button>
+            <button class="btn btn-sm" onclick="stopTabPlayback()">⏹ Stop Tab Audio</button>
+          </div>
+        </div>
+        <div style="font-size:0.75rem; color:var(--muted);">Tip: Match your daily target BPM before checking off a lesson.</div>
+      </div>
+    </div>
+  </section>
+  <section class="card">
+    <div class="card-header">
+      <h2>🎹 Interactive 10-Hole Paddy Richter C Fretboard (+3 = A4 ★)</h2>
+      <div class="scale-bar" style="margin-bottom:0;">
+        <button class="btn btn-sm active" onclick="setScale('none', this)">All Reeds</button>
+        <button class="btn btn-sm" onclick="setScale('pos1', this)">1st Pos: C Major</button>
+        <button class="btn btn-sm" onclick="setScale('pos2', this)">2nd Pos: G Blues</button>
+        <button class="btn btn-sm" onclick="setScale('pos3', this)">3rd Pos: D Dorian</button>
+        <button class="btn btn-sm btn-gold" onclick="setScale('pos4', this)">4th Pos: Paddy A Minor ★</button>
+      </div>
+    </div>
+    <div class="harp-grid" id="harp-grid"></div>
+  </section>
+  <section class="card">
+    <div class="card-header">
+      <h2>📚 Complete 30-Day Paddy C Curriculum (With Playable Audio Tabs)</h2>
+      <div class="week-tabs" style="margin-bottom:0;">
+        <button class="btn btn-sm active" onclick="setWeek('all', this)">All 30 Days</button>
+        <button class="btn btn-sm" onclick="setWeek(1, this)">Week 1: Foundations & A Minor</button>
+        <button class="btn btn-sm" onclick="setWeek(2, this)">Week 2: Cross Harp & Core Bends</button>
+        <button class="btn btn-sm" onclick="setWeek(3, this)">Week 3: Deep Bends & D Dorian</button>
+        <button class="btn btn-sm" onclick="setWeek(4, this)">Week 4: Blow Bends, Overblows & Mastery</button>
+      </div>
+    </div>
+    <div class="days-grid" id="days-grid"></div>
+  </section>
+</div>
+<script>
+  const harpRows = [
+    { label: "Overblow (+*)", type: "over", cells: [
+      {n:"D#4",f:311.1,t:"+1*"}, {n:"G#4",f:415.3,t:"+2*"}, {n:"C5",f:523.3,t:"+3*"},
+      {n:"D#5",f:622.3,t:"+4*"}, {n:"F#5",f:740.0,t:"+5*"}, {n:"Bb5",f:932.3,t:"+6*"},
+      null, null, null, null
+    ]},
+    { label: "Blow Bend (+')", type: "bend", cells: [
+      null, null, null, null, null, null, null,
+      {n:"Eb6",f:1244.5,t:"+8'"}, {n:"F#6",f:1480.0,t:"+9'"}, {n:"Bb6",f:1864.7,t:"+10''"}
+    ]},
+    { label: "Blow (+)", type: "blow", cells: [
+      {n:"C4",f:261.6,t:"+1"}, {n:"E4",f:329.6,t:"+2"}, {n:"A4 ★",f:440.0,t:"+3",paddy:true},
+      {n:"C5",f:523.3,t:"+4"}, {n:"E5",f:659.3,t:"+5"}, {n:"G5",f:784.0,t:"+6"},
+      {n:"C6",f:1046.5,t:"+7"}, {n:"E6",f:1318.5,t:"+8"}, {n:"G6",f:1568.0,t:"+9"}, {n:"C7",f:2093.0,t:"+10"}
+    ]},
+    { label: "Hole Number", type: "hole", cells: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] },
+    { label: "Draw (-)", type: "draw", cells: [
+      {n:"D4",f:293.7,t:"-1"}, {n:"G4",f:392.0,t:"-2"}, {n:"B4",f:493.9,t:"-3"},
+      {n:"D5",f:587.3,t:"-4"}, {n:"F5",f:698.5,t:"-5"}, {n:"A5",f:880.0,t:"-6"},
+      {n:"B5",f:987.8,t:"-7"}, {n:"D6",f:1174.7,t:"-8"}, {n:"F6",f:1396.9,t:"-9"}, {n:"A6",f:1760.0,t:"-10"}
+    ]},
+    { label: "Draw Bend (-')", type: "bend", cells: [
+      {n:"Db4",f:277.2,t:"-1'"}, {n:"F#4",f:370.0,t:"-2'"}, {n:"Bb4",f:466.2,t:"-3'"},
+      {n:"Db5",f:554.4,t:"-4'"}, null, {n:"Ab5",f:830.6,t:"-6'"}, null, null, null, null
+    ]},
+    { label: "Draw Bend (-'')", type: "bend", cells: [
+      null, {n:"F4",f:349.2,t:"-2''"}, null, null, null, null, null, null, null, null
+    ]}
+  ];
+
+  const tabToFreq = {};
+  harpRows.forEach(r => {
+    if (r.type !== "hole") {
+      r.cells.forEach(c => { if (c) tabToFreq[c.t] = { f: c.f, n: c.n }; });
+    }
+  });
+
+  const scaleOverlays = {
+    pos1: ["+1","-1","+2","-2''","-2","+3","-3","+4","-4","+5","-5","+6","-6","-7","+7","-8","+8","-9","+9","-10","+10"],
+    pos2: ["-2","-3'","+4","-4'","-4","-5","+6","+6*","-6","-2''","-1","-1'","+1"],
+    pos3: ["-1","+2","-2''","-2","+3","-3","+4","-4","+5","-5","+6","-6","+7","-7","-8"],
+    pos4: ["+3","-3","+4","-4","+5","-5","+6","-6","-7","+7","-8","+8","-9","+9","-10","-2","+2","-1","+1"]
+  };
+
+  function renderHarp() {
+    const grid = document.getElementById("harp-grid");
+    grid.innerHTML = "";
+    harpRows.forEach(row => {
+      const lbl = document.createElement("div");
+      lbl.className = "cell row-lbl";
+      lbl.innerText = row.label;
+      grid.appendChild(lbl);
+      row.cells.forEach(cell => {
+        const div = document.createElement("div");
+        if (row.type === "hole") {
+          div.className = `cell hole-hdr ${cell === 3 ? 'paddy-hdr' : ''}`;
+          div.innerText = cell === 3 ? "Hole 3 ★" : `Hole ${cell}`;
+        } else if (!cell) {
+          div.className = "cell empty-cell";
+          div.innerText = "—";
+        } else {
+          div.className = `cell note-cell ${cell.paddy ? 'paddy-special' : row.type}`;
+          div.dataset.tab = cell.t;
+          div.innerHTML = `${cell.n}<small>${cell.t} • ${cell.f.toFixed(0)}Hz</small>`;
+          div.onclick = () => playHarmonicaNote(cell.f, 0.65, cell.t, cell.n);
+        }
+        grid.appendChild(div);
+      });
+    });
+  }
+
+  function setScale(key, btn) {
+    document.querySelectorAll(".scale-bar .btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    const list = scaleOverlays[key] || [];
+    document.querySelectorAll(".note-cell").forEach(el => {
+      el.classList.toggle("scale-hl", list.includes(el.dataset.tab));
+    });
+  }
+
+  let audioCtx = null;
+  let seqTimeouts = [];
+  function initAudio() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+  }
+
+  function playHarmonicaNote(freq, duration = 0.5, tab = "", noteName = "") {
+    initAudio();
+    const now = audioCtx.currentTime;
+    const osc1 = audioCtx.createOscillator();
+    const osc2 = audioCtx.createOscillator();
+    const filter = audioCtx.createBiquadFilter();
+    const gain = audioCtx.createGain();
+
+    osc1.type = "sawtooth";
+    osc2.type = "square";
+    osc1.frequency.setValueAtTime(freq, now);
+    osc2.frequency.setValueAtTime(freq * 1.002, now);
+
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(freq * 3.5, now);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.16, now + 0.03);
+    gain.gain.setValueAtTime(0.14, now + Math.max(0.05, duration - 0.06));
+    gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
+
+    osc1.connect(filter);
+    osc2.connect(filter);
+    filter.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    osc1.start(now);
+    osc2.start(now);
+    osc1.stop(now + duration);
+    osc2.stop(now + duration);
+
+    if (tab) {
+      document.getElementById("synth-status").innerText = `🔊 Playing ${tab} (${noteName}) — ${freq.toFixed(1)} Hz`;
+      document.querySelectorAll(".note-cell").forEach(el => {
+        el.classList.toggle("playing-now", el.dataset.tab === tab);
+      });
+      setTimeout(() => {
+        document.querySelectorAll(`.note-cell[data-tab="${tab}"]`).forEach(el => el.classList.remove("playing-now"));
+      }, duration * 950);
+    }
+  }
+
+  function stopTabPlayback() {
+    seqTimeouts.forEach(t => clearTimeout(t));
+    seqTimeouts = [];
+    document.querySelectorAll(".note-cell").forEach(el => el.classList.remove("playing-now"));
+    document.getElementById("synth-status").innerText = "⏹ Tab playback stopped.";
+  }
+
+  function playTabString(tabStr, bpm = 85) {
+    stopTabPlayback();
+    const stepMs = (60 / bpm / 2) * 1000;
+    const rawTokens = tabStr.replace(/\|/g, " ").trim().split(/\s+/);
+    let stepIndex = 0;
+    rawTokens.forEach(tok => {
+      if (tok === "." || tok === "~") {
+        stepIndex++;
+        return;
+      }
+      let clean = tok.replace(/\[.*?\]/g, "").replace(/\([TK]\)/g, "");
+      if (clean.startsWith("(+12")) clean = "+2";
+      else if (clean.startsWith("(-12")) clean = "-2";
+      else if (clean.startsWith("(+14")) clean = "+4";
+      else if (clean.startsWith("(-14")) clean = "-4";
+      else if (clean.startsWith("(+25")) clean = "+5";
+      else if (clean.startsWith("(-25")) clean = "-5";
+      else if (clean.includes("/")) clean = clean.split("/")[0];
+      else if (clean.includes("(")) clean = clean.split("(")[0];
+
+      const info = tabToFreq[clean];
+      if (info) {
+        const delay = stepIndex * stepMs;
+        const tid = setTimeout(() => {
+          playHarmonicaNote(info.f, (stepMs / 1000) * 0.9, clean, info.n);
+        }, delay);
+        seqTimeouts.push(tid);
+      }
+      stepIndex++;
+    });
+  }
+
+  // Looks the lesson up by day number so tab text with apostrophes (bends like -4')
+  // never has to be embedded inside an HTML onclick attribute.
+  function playLesson(day, kind) {
+    const l = lessons.find(x => x.d === day);
+    if (!l) return;
+    playTabString(l[kind], appState.bpm[day] || l.bpm);
+  }
+
+  let micStream = null, analyser = null, micRaf = null, pitchBuf = null;
+  const noteStrings = ["C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
+  async function toggleMicTuner() {
+    const btn = document.getElementById("mic-btn");
+    if (micStream) {
+      cancelAnimationFrame(micRaf);
+      micStream.getTracks().forEach(t => t.stop());
+      micStream = null;
+      btn.innerText = "Start Live Mic Tuner";
+      btn.classList.remove("active");
+      document.getElementById("tuner-note").innerText = "—";
+      return;
+    }
+    try {
+      initAudio();
+      micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const source = audioCtx.createMediaStreamSource(micStream);
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 2048;
+      pitchBuf = new Float32Array(analyser.fftSize);
+      source.connect(analyser);
+      btn.innerText = "⏹ Stop Mic Tuner";
+      btn.classList.add("active");
+      updatePitchLoop();
+    } catch (e) {
+      micStream = null;
+      document.getElementById("tuner-note").innerText = "No mic";
+      document.getElementById("tuner-cents").innerText = "Mic blocked here: open the downloaded .html file in your browser to use the tuner";
+    }
+  }
+
+  function autoCorrelate(buf, sampleRate) {
+    let size = buf.length, rms = 0;
+    for (let i = 0; i < size; i++) rms += buf[i] * buf[i];
+    rms = Math.sqrt(rms / size);
+    if (rms < 0.015) return -1;
+    let r1 = 0, r2 = size - 1, thres = 0.2;
+    for (let i = 0; i < size / 2; i++) if (Math.abs(buf[i]) < thres) { r1 = i; break; }
+    for (let i = 1; i < size / 2; i++) if (Math.abs(buf[size - i]) < thres) { r2 = size - i; break; }
+    buf = buf.slice(r1, r2);
+    size = buf.length;
+    const c = new Float32Array(size);
+    for (let i = 0; i < size; i++)
+      for (let j = 0; j < size - i; j++) c[i] += buf[j] * buf[j + i];
+    let d = 0;
+    while (d < size - 1 && c[d] > c[d + 1]) d++;
+    let maxval = -1, maxpos = -1;
+    for (let i = d; i < size; i++) {
+      if (c[i] > maxval) { maxval = c[i]; maxpos = i; }
+    }
+    if (maxpos <= 0) return -1;
+    // Parabolic interpolation for sub-sample accuracy (matters for cent-level bend feedback)
+    let T0 = maxpos;
+    if (T0 > 0 && T0 < size - 1) {
+      const x1 = c[T0 - 1], x2 = c[T0], x3 = c[T0 + 1];
+      const a = (x1 + x3 - 2 * x2) / 2, b = (x3 - x1) / 2;
+      if (a) T0 = T0 - b / (2 * a);
+    }
+    return sampleRate / T0;
+  }
+
+  function updatePitchLoop() {
+    analyser.getFloatTimeDomainData(pitchBuf);
+    const freq = autoCorrelate(pitchBuf, audioCtx.sampleRate);
+    if (freq !== -1 && freq > 200 && freq < 2400) {
+      const midi = Math.round(12 * (Math.log(freq / 440) / Math.log(2))) + 69;
+      const standardFreq = 440 * Math.pow(2, (midi - 69) / 12);
+      const cents = Math.round(1200 * Math.log(freq / standardFreq) / Math.log(2));
+      const noteName = noteStrings[midi % 12] + (Math.floor(midi / 12) - 1);
+      document.getElementById("tuner-note").innerText = noteName;
+      document.getElementById("tuner-hz").innerText = `${freq.toFixed(1)} Hz`;
+      document.getElementById("tuner-cents").innerText = `${cents > 0 ? '+' : ''}${cents} cents`;
+      const pct = Math.max(5, Math.min(95, 50 + cents));
+      const needle = document.getElementById("cents-needle");
+      needle.style.left = `${pct}%`;
+      needle.style.background = Math.abs(cents) <= 12 ? "#10b981" : "#ef4444";
+    }
+    micRaf = requestAnimationFrame(updatePitchLoop);
+  }
+
+  const lessons = [
+    { d:1, w:1, t:"Diaphragmatic Pulse & Paddy Chord Discipline", bio:"Place cover plates deep on wet inner lips. Expand lower ribs/abdomen on inhale; contract abs on exhale. Restrict C Major chord to Holes 1-2 (+12) so Paddy +3 (A4) doesn't turn it into Am!", theory:"Paddy Hole 3 Blow is A4 (440 Hz). (-12) = D4+G4; (+12) = C4+E4.", drill:"| (-12) ~ (-12) ~ (+12) ~ (-12) ~\n| (-12) (-12) (+12) (+12) (-12) ~ (+12) ~", etude:"| (-12) (-12) (+12) (-12) (-12) (-12) (+12) (-12)\n| (+12) ~ (-12) ~ (+12) ~ ~ .", bpm:90 },
+    { d:2, w:1, t:"Deep Lip Pucker (Lipping) Isolation", bio:"Cushion harp on fleshy lower lip, tilt back up 15 degrees. Keep cheeks relaxed (oval opening, never pinched) across Holes 4–7.", theory:"1st Position C Major (C5–C6). Breath direction reverses on Hole 7 (-7 = B5, +7 = C6).", drill:"| +4 ~ ~ ~ -4 ~ ~ ~\n| +5 ~ -5 ~ +6 ~ -6 ~\n| -7 ~ ~ ~ +7 ~ ~ ~", etude:"| +4 ~ -4 ~ +5 ~ +4 ~\n| -6 +6 -5 +5 -4 +5 -4 +4", bpm:75 },
+    { d:3, w:1, t:"The Paddy C Superpower (+3 = A4 Transition)", bio:"Slide smoothly across Holes 2, 3, and 4 while alternating draw and blow. Keep jaw relaxed on -2 (G4) and -3 (B4).", theory:"Standard harps lack A4 in the bottom octave without a hard -3'' bend. Paddy C gives you G4 (-2) -> A4 (+3) -> B4 (-3) -> C5 (+4) built-in!", drill:"| -2 ~ +3 ~ -3 ~ +4 ~\n| +4 ~ -3 ~ +3 ~ -2 ~", etude:"| +4 -3 +3 -2 +3 -3 +4 -4\n| +5 +4 -3 +3 -2 ~ ~ .", bpm:85 },
+    { d:4, w:1, t:"4th Position A Natural Minor (Zero-Bend Scale)", bio:"Anchor your tonic on +3 (A4) and -6 (A5). Play the complete 8-note Aeolian minor scale with pure single-note embouchure.", theory:"4th Position (A Aeolian: A B C D E F G A). On Paddy C, this requires ZERO bends from +3 to -6!", drill:"| +3 -3 +4 -4 +5 -5 +6 -6\n| -6 +6 -5 +5 -4 +4 -3 +3", etude:"| +3 ~ +5 ~ -4 +4 -3 +3\n| +3 -3 +4 -4 +5 -5 +6 -6", bpm:90 },
+    { d:5, w:1, t:"Alveolar & Velar Double-Tonguing (Ta-Ka)", bio:"Alternate tongue-tip 'T' at upper teeth ridge with mid-tongue 'K' at soft palate on both inhale and exhale notes.", theory:"Consonant transients shape reed attack envelopes and double your staccato speed.", drill:"| +3 +3 -3 -3 +4 +4 -4 -4\n| +5 +5 -5 -5 +4 +4 +3 ~", etude:"| +3 +3 -3 +4 -4 +4 -3 +3\n| -2 +3 -3 +3 -2 ~ ~ .", bpm:95 },
+    { d:6, w:1, t:"Tongue Blocking (TB) & Percussive Slaps", bio:"Open mouth over 4 holes (1-4). Block holes 1-3 with flat tongue tip; play hole 4 out right corner. Lift and slap tongue down for percussive chord attacks.", theory:"Tongue blocking enlarges the pharyngeal cavity, boosting warm 300-800 Hz blues harmonics.", drill:"| +4 ~ -4 ~ +5 ~ -5 ~\n| +6 -5 +5 -4 +4 -3 +3 ~", etude:"| +4 +4 -4 -4 +5 +5 -4 +4\n| +6 ~ -5 +5 -4 ~ ~ .", bpm:85 },
+    { d:7, w:1, gate:true, t:"GATEKEEPER 1: Embouchure & Paddy Minor Audit", bio:"Recorded diagnostic switching between Pucker and Tongue Blocking across C Major and Paddy A Minor at 100 BPM.", theory:"Full verification of Holes 2–7 spatial memory and zero adjacent reed bleed.", drill:"| +4 -4 +5 -5 +6 -6 -7 +7\n| +7 -7 -6 +6 -5 +5 -4 +4", etude:"| +3 -3 +4 -4 +5 -5 +6 -6\n| -6 +6 -5 +5 -4 +4 -3 +3", bpm:100 },
+    { d:8, w:2, t:"2nd Position Root Anchoring & 12-Bar Blues Grid", bio:"Lock onto -2 (G4) and +6 (G5). Resolve phrases to -2 on I7 (G7), +4 on IV7 (C7), and -4 on V7 (D7).", theory:"2nd Position (Cross Harp) moves a 5th clockwise on the Circle of Fifths to G Mixolydian.", drill:"| -2 ~ -2 +3 -3 +4 -3 +3\n| +4 ~ +4 -4 +5 -5 +5 -4", etude:"| -2 ~ +3 -3 -2 ~ ~ .\n| -4 +5 -5 +5 +4 -3 +3 -2", bpm:90 },
+    { d:9, w:2, t:"Tongue-Blocked Octave Splits (+1/+4 & -1/-4)", bio:"Span 4 holes with lips; block middle 2 holes (2 & 3) with tongue tip so holes 1 and 4 sound simultaneously.", theory:"Octave doubling reinforces fundamental frequencies for horn-section power.", drill:"| (+14) ~ (+14) ~ (-14) ~ (-14) ~\n| (+25) ~ (+25) ~ (-25) ~ (-25) ~", etude:"| (-25) (-25) (+14) (-14) (-25) ~ ~ .\n| (-14) (-14) (+25) (-25) (+14) ~ ~ .", bpm:85 },
+    { d:10, w:2, t:"6/8 Irish Jig vs. 12/8 Blues Shuffle", bio:"Execute compound triplet subdivisions using +3 for bright Celtic jigs and -2/-5 for dark Chicago shuffles.", theory:"Both genres share triplet subdivision but differ in backbeat accent placement.", drill:"| +3 -3 +4 -4 +5 -4 +4 -3\n| -2 ~ +3 -3 ~ +4 -4 ~", etude:"| +3 -3 +4 +3 -2 +3 -4 +4\n| -2 +3 -3 +4 -4 +4 -3 -2", bpm:95 },
+    { d:11, w:2, t:"Paddy G Mixolydian Scale Velocity", bio:"Run smoothly from -2 (G4) to +6 (G5) using Paddy +3 (A4) as your built-in 2nd degree.", theory:"G Mixolydian (G A B C D E F G) has a natural F (-5), creating dominant 7th tension.", drill:"| -2 +3 -3 +4 -4 +5 -5 +6\n| +6 -5 +5 -4 +4 -3 +3 -2", etude:"| -2 +3 -3 +4 -4 +5 -5 +6\n| -5 +5 -4 +4 -3 +3 -2 ~", bpm:100 },
+    { d:12, w:2, t:"Physics of Draw Bending: Hole 4 (-4' = Db5)", bio:"Inhale -4 (D5) with 'EE' tongue shape, then slide mid-tongue hump back to 'OO/OH' until tuner locks onto Db5 (554.4 Hz).", theory:"Lowering oral cavity resonance couples the -4 draw reed and +4 blow reed.", drill:"| -4 ~ -4' ~ -4 ~ +4 ~\n| -4 -4' -4 +4 -3 +3 -2 ~", etude:"| -2 +4 -4 -4' -4 +4 -2 ~\n| -4' -4 +4 -3 +3 -2 ~ .", bpm:65 },
+    { d:13, w:2, t:"Extreme Draw Bends: Hole 1 (-1') & Hole 6 (-6')", bio:"Use deep jaw drop ('AW') for -1' (Db4, 277.2 Hz) and high front-tongue arch ('EE-YOO') for -6' (Ab5, 830.6 Hz).", theory:"Long reeds require large oral volume; short reeds require forward palatal constriction.", drill:"| -1 ~ -1' ~ -1 ~ -2 ~\n| -6 ~ -6' ~ -6 ~ +6 ~", etude:"| -1 -1' -1 -2 +4 -4' -4 -2\n| -6' -6 +6 -5 -4 -4' +4 -2", bpm:70 },
+    { d:14, w:2, gate:true, t:"GATEKEEPER 2: Cross-Harp & Tuner Bend Audit", bio:"Live tuner test on -1', -4', and -6' within +/-10 cents on the live mic tuner, then perform the 12-Bar G Blues solo.", theory:"Verification of vocal-tract vowel formants and 12-bar chord-tone resolution.", drill:"| -1 ~ -1' ~ -4 ~ -4' ~\n| -6 ~ -6' ~ -4' -4 -2 ~", etude:"| -2 +3 -3 +4 -4' -4 -5 +6\n| -6' -6 +6 -5 -4 -4' -2 ~", bpm:90 },
+    { d:15, w:3, t:"Hole 2 Multi-Step Bends (-2' F#4 & -2'' F4)", bio:"Step down Hole 2 Draw from G4 (392 Hz) -> -2' F#4 (370 Hz, 'OO') -> -2'' F4 (349.2 Hz, deep 'AW').", theory:"-2'' (F4) unlocks the missing 4th degree of low C Major and the flat-7th of G7!", drill:"| -2 ~ -2' ~ -2'' ~ -2' ~\n| +1 -1 +2 -2'' -2 +3 -3 +4", etude:"| -2 ~ -2'' -1 -2'' ~ -2 ~\n| +1 -1 +2 -2'' -2 +3 -3 +4", bpm:70 },
+    { d:16, w:3, t:"Paddy Hole 3 Half-Step Bend (-3' = Bb4)", bio:"On Paddy C, +3 is A4 and -3 is B4, so you only have ONE easy half-step draw bend: -3' (Bb4, 466.2 Hz)!", theory:"Paddy tuning provides an acoustic floor at A4, eliminating standard harp Hole 3 pitch sag.", drill:"| -3 ~ -3' ~ -3 ~ +3 ~\n| -2 -3' +4 -3' -2 -2'' -1 -2", etude:"| -2 -3' +4 -4' -4 +4 -3' -2\n| +3 -3' -3 +4 -4 -4' +4 -3'", bpm:75 },
+    { d:17, w:3, t:"Complete 2nd Position G Blues Scale", bio:"Connect -2, -3', +4, -4', -4, -5, and +6 into seamless ascending and descending blues runs.", theory:"Hexatonic Blues Scale formula: 1 - b3 - 4 - b5 - 5 - b7 - 1 (G Bb C Db D F G).", drill:"| -2 -3' +4 -4' -4 -5 +6 ~\n| +6 -5 -4 -4' +4 -3' -2 ~", etude:"| +6 -5 -4 -4' +4 -3' -2 -2''\n| -1 -1' +1 -2 -4' -4 -2 ~", bpm:85 },
+    { d:18, w:3, t:"Glottal Throat Vibrato & Hand-Cupping Wah", bio:"Oscillate vocal folds gently ('uh-uh-uh-uh' at 5 Hz) while sustaining -2 and -4'. Open/close hands for wah formant sweeps.", theory:"Simultaneous amplitude and pitch modulation creates vocal-like blues expression.", drill:"| -2 ~ ~ ~ -4' ~ -4 ~\n| -3' ~ -2 ~ ~ ~ ~ .", etude:"| -4' ~ -4 ~ +4 -3' -2 ~\n| -5 +5 -4 -4' +4 -3' -2 ~", bpm:65 },
+    { d:19, w:3, t:"3rd Position D Dorian (Paddy 2-Octave Superpower)", bio:"Play from -1 (D4) to -8 (D6) using -2'' (F4) and Paddy +3 (A4) for a complete 2-octave D Dorian scale.", theory:"3rd Position (D Dorian: D E F G A B C D) uses Paddy +3 as its natural 5th degree!", drill:"| -1 +2 -2'' -2 +3 -3 +4 -4\n| -4 +5 -5 +6 -6 -7 +7 -8", etude:"| -4 +5 -5 +6 -6 ~ +6 -5\n| -4 +4 -3 +3 -2 -2'' -1 ~", bpm:85 },
+    { d:20, w:3, t:"Celtic & Minor Pentatonic Velocity", bio:"Execute high-speed 5-note minor pentatonic runs in A Minor (+3 +4 -4 +5 +6 -6) and D Minor.", theory:"Pentatonic scales remove semitone reed bottlenecks for rapid 16th-note phrasing.", drill:"| +3 +4 -4 +5 +6 -6 +6 +5\n| -4 +4 +3 -2 +3 +4 -4 ~", etude:"| +3 +4 -4 +5 +6 -6 +7 -6\n| +6 -5 -4 +4 -3 +3 ~ .", bpm:105 },
+    { d:21, w:3, gate:true, t:"GATEKEEPER 3: Multi-Bend & 3rd Position Audit", bio:"Hit -2'', -3', and -4' directly from silence on the live mic tuner, then play the D Dorian-to-G Blues medley.", theory:"Proves mastery over lower-octave vocal-tract resonance and minor-to-blues modulation.", drill:"| . -2'' ~ . . -3' ~ .\n| +1 -1 +2 -2'' -2 +3 -3 +4", etude:"| -4 +5 -5 +6 -6 +6 -5 +5\n| -2 -3' +4 -4' -4 -5 +6 -2", bpm:90 },
+    { d:22, w:4, t:"High-Octave Blow Bends (+8' Eb6, +9' F#6)", bio:"On Holes 8-10, arch front blade of tongue toward upper gums ('EE-KK') while exhaling gently.", theory:"Above Hole 7, the blow reed is higher in pitch than the draw reed, reversing bend direction.", drill:"| +8 ~ +8' ~ +9 ~ +9' ~\n| +9' +9 +8' +8 -7 +7 -6 +6", etude:"| +9' +9 +8' +8 -6 +6 -5 ~\n| -4 -4' +4 -3' -2 ~ ~ .", bpm:80 },
+    { d:23, w:4, t:"Howard Levy Breath Rudiments (Paradiddles)", bio:"Practice alternating single-paradiddle breath patterns (+ - + + | - + - -) across holes 3, 4, and 5.", theory:"Eliminates lung over-inflation and directional breath bias during high-speed solos.", drill:"| +3 -3 +3 +3 -3 +3 -3 -3\n| +4 -4 +4 +4 -4 +4 -4 -4", etude:"| +3 -3 +3 +4 -3 +4 -3 -4\n| +6 -5 +6 +5 -5 +5 -4 +3", bpm:115 },
+    { d:24, w:4, t:"Overblow Mechanics (+6* = Bb5, 932.3 Hz)", bio:"Hold your -6' draw-bend mouth shape ('EE-YOO'), then exhale gently into Hole 6 to choke the +6 reed and pop out Bb5!", theory:"Overblowing forces the draw reed to vibrate as an \"opening reed\" a semitone sharp (+6* = Bb5).", drill:"| +6 ~ -6' ~ +6* ~ -6 ~\n| -2 -3' +4 -4' -4 -5 +6 +6*", etude:"| +6 +6* +7 -8 +7 +6* +6 -5\n| -2 -3' +4 -4' -4 -5 +6 ~", bpm:70 },
+    { d:25, w:4, t:"Middle-Octave 12-Tone Chromatic Scale (+4*, +5*, +6*)", bio:"Combine draw bends (-4', -6') and overblows (+4*, +5*, +6*) to play all 12 semitones from C5 to C6.", theory:"Unlocks complete 12-tone jazz chromaticism on a diatonic Paddy C harmonica.", drill:"| +4 -4' -4 +4* +5 -5 +5* +6\n| +6 -6' -6 +6* -7 +7 ~ ~", etude:"| +4 -4' -4 +4* +5 -5 +5* +6\n| +6* -6 -6' +6 -5 -4 +4 -2", bpm:65 },
+    { d:26, w:4, t:"Chord-Tone Voice Leading (Guide-Tone Targeting)", bio:"Target the 3rd and 7th of each chord right on Beat 1 (-3 B4 on G7 -> -3' Bb4 on C7 -> +3 A4 on D7).", theory:"Half-step guide-tone voice leading outlines harmonic changes without needing a backing band.", drill:"| -2 -3 +4 -5 +6 -5 +4 -3\n| -3' +4 +5 +6* +6 +5 +4 -3'", etude:"| -2 +3 -3 +4 -5 +5 -4 -3\n| -3' +4 -4' -4 +3 -4 +4 -2", bpm:90 },
+    { d:27, w:4, t:"Celtic Cuts, Rolls & Blues Warbles", bio:"Execute rapid Irish tongue-tap grace notes on +3/+4 and head-roll shakes on -4/-5.", theory:"Micro-ornamentation adds rhythmic drive to Celtic reels and electric Chicago blues.", drill:"| +3 +4 +3 -3 +4 +5 +4 -4\n| -4 -5 -4 -5 -4' +4 -3' -2", etude:"| +3 +4 -4 +5 +6 -5 +4 +3\n| +6 +6* +6 -5 -4' +4 -3' -2", bpm:110 },
+    { d:28, w:4, t:"Active Ear Transcription & Call-and-Response Lab", bio:"Play unfamiliar phrases using the fretboard buttons, sing them back, then locate them blind on your harp.", theory:"Closes the auditory-to-embouchure feedback loop for instant improvisation.", drill:"| -2 +4 -2 -4 -2 +5 -2 -5\n| +3 -4 +3 +5 +3 -6 +3 +6", etude:"| -2 -3' +4 -4' -4 -5 +6 -5\n| +3 +4 -4 +5 -5 +5 -4 +3", bpm:90 },
+    { d:29, w:4, t:"Full 4-Position Master Suite Dress Rehearsal", bio:"Connect C Major (1st Pos), Paddy A Minor (4th Pos), D Dorian (3rd Pos), and G Blues (2nd Pos) seamlessly.", theory:"Tests modal agility, breath venting, and embouchure transitions across 4 keys.", drill:"| +4 -3 +3 -2 +3 -3 +4 -4\n| -1 +2 -2'' -2 -3' +4 -4' -2", etude:"| +1 -2 +3 -3 +4 -4 +5 +4\n| -2 -3' +4 -4' -4 -5 +6 -2", bpm:100 },
+    { d:30, w:4, gate:true, t:"GATEKEEPER 4: Final 4-Position Master Showcase", bio:"Recorded performance of the complete Capstone Suite at 105 BPM integrating TB octaves, bends, and +6* overblow.", theory:"Mastery Certification across 1st, 2nd, 3rd, and 4th positions on Paddy Richter C.", drill:"| (+14) +4 -3 +3 -2 -2'' +2 -1\n| +3 -3 +4 -4 +5 -5 +6 -6", etude:"| -1 +2 -2'' -2 +3 -3 +4 -4\n| +8' +8 -6 +6* +6 -5 -4' -2", bpm:105 }
+  ];
+
+  const STORAGE_KEY = "paddy_master_suite_v2";
+  let appState = { done: {}, bpm: {} };
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+    if (saved && typeof saved === "object") appState = { done: saved.done || {}, bpm: saved.bpm || {} };
+  } catch (e) { /* storage unavailable or corrupt: start fresh */ }
+  let activeWeek = "all";
+
+  function saveAppState() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appState)); } catch (e) {}
+    const doneCount = Object.values(appState.done).filter(Boolean).length;
+    const pct = Math.round((doneCount / 30) * 100);
+    document.getElementById("prog-txt").innerText = `${doneCount} / 30 Days (${pct}%)`;
+    document.getElementById("prog-fill").style.width = `${pct}%`;
+  }
+
+  function renderDays() {
+    const grid = document.getElementById("days-grid");
+    grid.innerHTML = "";
+    lessons.filter(l => activeWeek === "all" || l.w === activeWeek).forEach(l => {
+      const isDone = !!appState.done[l.d];
+      const userBpm = appState.bpm[l.d] || l.bpm;
+      const card = document.createElement("div");
+      card.className = `day-card ${isDone ? 'done' : ''} ${l.gate ? 'gate' : ''}`;
+      card.innerHTML = `
+        <div>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+            <span class="badge ${l.gate ? 'badge-gate' : ''}">Day ${l.d} • Week ${l.w} ${l.gate ? '🏆 GATEKEEPER' : ''}</span>
+            <span style="font-size:0.75rem; color:var(--muted); font-weight:700;">Target: ${l.bpm} BPM</span>
+          </div>
+          <h3 style="font-size:1rem; color:#f8fafc; margin-bottom:6px;">${l.t}</h3>
+          <div class="section-lbl">🔧 Biomechanics & Embouchure</div>
+          <div class="lesson-text">${l.bio}</div>
+          <div class="section-lbl">🧠 Music Theory & Acoustics</div>
+          <div class="lesson-text">${l.theory}</div>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px;">
+            <span class="section-lbl" style="margin:0;">🎯 15m Technical Drill Tab</span>
+            <button class="btn btn-sm" onclick="playLesson(${l.d}, 'drill')">▶ Play Drill</button>
+          </div>
+          <div class="tab-block" style="margin-top:4px;">${l.drill}</div>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px;">
+            <span class="section-lbl" style="margin:0; color:#38bdf8;">🎼 15m Musical Etude Tab</span>
+            <button class="btn btn-sm" onclick="playLesson(${l.d}, 'etude')">▶ Play Etude</button>
+          </div>
+          <div class="tab-block etude-block" style="margin-top:4px;">${l.etude}</div>
+        </div>
+        <div class="card-foot">
+          <label style="display:flex; align-items:center; gap:7px; cursor:pointer; font-weight:700; color:#34d399;">
+            <input type="checkbox" style="width:17px; height:17px; accent-color:#10b981;" ${isDone ? 'checked' : ''} onchange="toggleDayDone(${l.d}, this.checked)" />
+            Mark Day ${l.d} Complete
+          </label>
+          <div>
+            <span style="color:var(--muted);">Achieved BPM:</span>
+            <input type="number" class="bpm-in" value="${userBpm}" min="30" max="240" onchange="setDayBpm(${l.d}, this.value)" />
+          </div>
+        </div>
+      `;
+      grid.appendChild(card);
+    });
+  }
+
+  function toggleDayDone(d, val) { appState.done[d] = val; saveAppState(); renderDays(); }
+  function setDayBpm(d, val) {
+    const n = parseInt(val, 10);
+    appState.bpm[d] = Math.max(30, Math.min(240, n || 80));
+    saveAppState(); renderDays();
+  }
+  function setWeek(w, btn) {
+    activeWeek = w;
+    document.querySelectorAll(".week-tabs .btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    renderDays();
+  }
+
+  let timerSec = 2700, timerInterval = null;
+  function toggleTimer() {
+    const btn = document.getElementById("timer-btn");
+    if (timerInterval) {
+      clearInterval(timerInterval); timerInterval = null; btn.innerText = "▶ Resume";
+    } else {
+      btn.innerText = "⏸ Pause";
+      timerInterval = setInterval(() => {
+        if (timerSec > 0) { timerSec--; updateTimerDisplay(); }
+        else {
+          clearInterval(timerInterval); timerInterval = null;
+          btn.innerText = "▶ Start";
+          document.getElementById("block-phase").innerText = "✅ Session complete!";
+          playHarmonicaNote(440, 0.4); setTimeout(() => playHarmonicaNote(659.3, 0.6), 420);
+        }
+      }, 1000);
+    }
+  }
+  function resetTimer() {
+    clearInterval(timerInterval); timerInterval = null; timerSec = 2700;
+    document.getElementById("timer-btn").innerText = "▶ Start";
+    updateTimerDisplay();
+  }
+  function updateTimerDisplay() {
+    const m = Math.floor(timerSec / 60), s = timerSec % 60;
+    document.getElementById("timer-readout").innerText = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+    const phaseEl = document.getElementById("block-phase");
+    if (timerSec > 2400) phaseEl.innerText = "Block 1: 5m Breath Warmup";
+    else if (timerSec > 1500) phaseEl.innerText = "Block 2: 15m Technical Drill";
+    else if (timerSec > 900) phaseEl.innerText = "Block 3: 10m Theory & Ear";
+    else phaseEl.innerText = "Block 4: 15m Musical Etude";
+  }
+
+  let metroInterval = null, beatCount = 0;
+  function startMetronome() {
+    const btn = document.getElementById("metro-btn");
+    const bpm = Math.max(40, Math.min(220, parseInt(document.getElementById("metro-bpm").value, 10) || 85));
+    beatCount = 0;
+    btn.innerText = "⏹ Stop Click"; btn.classList.add("active");
+    const click = () => {
+      const f = (beatCount % 4 === 0) ? 1200 : 800;
+      playHarmonicaNote(f, 0.04);
+      beatCount++;
+    };
+    click();
+    metroInterval = setInterval(click, (60 / bpm) * 1000);
+  }
+  function stopMetronome() {
+    const btn = document.getElementById("metro-btn");
+    clearInterval(metroInterval); metroInterval = null;
+    btn.innerText = "▶ Start Click"; btn.classList.remove("active");
+  }
+  function toggleMetronome() { metroInterval ? stopMetronome() : startMetronome(); }
+  function restartMetronomeIfRunning() { if (metroInterval) { stopMetronome(); startMetronome(); } }
+
+  let downloadsApi = null;
+  if (window.claude && typeof window.claude.use === "function") {
+    window.claude.use("downloads").then(d => { downloadsApi = d; }).catch(() => {});
+  }
+
+  async function exportData() {
+    const json = JSON.stringify(appState, null, 2);
+    const status = document.getElementById("synth-status");
+    if (downloadsApi) {
+      try {
+        await downloadsApi.save({ filename: "paddy_c_30day_progress.json", data: json });
+        status.innerText = "💾 Progress backup saved.";
+      } catch (e) {
+        status.innerText = "💾 Backup not saved.";
+      }
+      return;
+    }
+    const blob = new Blob([json], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "paddy_c_30day_progress.json";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+
+  renderHarp();
+  renderDays();
+  saveAppState();
+</script>
+</body>
+</html>
