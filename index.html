@@ -94,7 +94,7 @@
   <div class="brand">
     <h1>🍀 Paddy Richter C Harmonica: 30-Day Master Suite</h1>
     <p>Complete Biomechanical Syllabus • Live Web-Audio Pitch Tuner • Tab Sequence Synthesizer</p>
-    <p id="sound-src" style="color:#fde047; font-weight:700;">Sound v4: loading your recorded harmonica…</p>
+    <p id="sound-src" style="color:#fde047; font-weight:700;">Sound v5: loading your recorded harmonica…</p>
   </div>
   <div class="stats-bar">
     <div class="progress-wrap">
@@ -334,6 +334,33 @@
   ["pointerdown", "touchend", "click", "keydown"].forEach(ev =>
     document.addEventListener(ev, unlockAudio, { capture: true, passive: true }));
 
+  // Tone envelope measured from a Hohner Marine Band recording (Wikimedia Commons,
+  // "Harmonica-pumping.ogg", CC BY-SA 3.0): dB level by frequency, smoothed.
+  // Synth notes = a reed source filtered through this envelope (source-filter model).
+  const MB_ENV = [[250,0.0],[281,-0.4],[316,-0.9],[355,-2.7],[400,-3.7],[449,-4.1],[505,-4.6],[568,-5.4],[639,-2.4],[719,-1.7],[808,-3.6],[909,-3.4],[1022,-2.5],[1149,-1.9],[1292,-1.3],[1453,-0.5],[1633,-1.1],[1837,-3.1],[2065,-5.8],[2322,-8.3],[2611,-9.2],[2936,-9.9],[3302,-9.7],[3713,-11.1],[4175,-13.2],[4695,-15.6],[5279,-18.4],[5936,-20.8],[6675,-22.9],[7506,-24.7],[8440,-26.1],[9490,-28.7],[10672,-30.1],[12000,-31.4]];
+  function mbEnvDb(f) {
+    if (f <= MB_ENV[0][0]) return MB_ENV[0][1];
+    for (let i = 1; i < MB_ENV.length; i++) {
+      if (f <= MB_ENV[i][0]) {
+        const [f0, d0] = MB_ENV[i - 1], [f1, d1] = MB_ENV[i];
+        const r = Math.log(f / f0) / Math.log(f1 / f0);
+        return d0 + r * (d1 - d0);
+      }
+    }
+    return MB_ENV[MB_ENV.length - 1][1] - 6 * Math.log2(f / MB_ENV[MB_ENV.length - 1][0]);
+  }
+  const waveCache = new Map();
+  function waveFor(freq) {
+    const key = Math.round(freq);
+    if (waveCache.has(key)) return waveCache.get(key);
+    const n = Math.max(2, Math.min(40, Math.floor(14000 / freq)));
+    const imag = new Float32Array(n + 1);
+    for (let k = 1; k <= n; k++) imag[k] = Math.pow(10, mbEnvDb(k * freq) / 20) / Math.pow(k, 0.25);
+    const w = audioCtx.createPeriodicWave(new Float32Array(n + 1), imag);
+    waveCache.set(key, w);
+    return w;
+  }
+
   // One harmonica-like note: two slightly detuned reeds, a little pitch scoop at the
   // attack, delayed vibrato, breath noise, and a mouth/hand-cup formant.
   function reedVoice(freq, t, dur, dest) {
@@ -355,7 +382,7 @@
 
     const mkReed = (detune, level) => {
       const o = ctx.createOscillator();
-      o.setPeriodicWave(reedWave);
+      o.setPeriodicWave(waveFor(freq));
       o.frequency.setValueAtTime(freq * 0.985 * detune, t);
       o.frequency.exponentialRampToValueAtTime(freq * detune, t + 0.06);
       const g = ctx.createGain(); g.gain.value = level;
@@ -395,7 +422,7 @@
       const ok = buf => {
         sampleBank.push({ t: s.t, f: s.f, buf });
         const el = document.getElementById("sound-src");
-        if (el) el.innerText = `Sound v4: 🎙️ your recorded harmonica (${sampleBank.length} of ${SAMPLE_DATA.length} notes loaded)`;
+        if (el) el.innerText = `Sound v5: 🎙️ your recorded harmonica (${sampleBank.length} of ${SAMPLE_DATA.length} notes loaded)`;
       };
       try {
         const p = audioCtx.decodeAudioData(u.buffer, ok, () => {});
