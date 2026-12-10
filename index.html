@@ -94,6 +94,7 @@
   <div class="brand">
     <h1>🍀 Paddy Richter C Harmonica: 30-Day Master Suite</h1>
     <p>Complete Biomechanical Syllabus • Live Web-Audio Pitch Tuner • Tab Sequence Synthesizer</p>
+    <p id="sound-src" style="color:#fde047; font-weight:700;">Sound v3: loading your recorded harmonica…</p>
   </div>
   <div class="stats-bar">
     <div class="progress-wrap">
@@ -391,7 +392,11 @@
     SAMPLE_DATA.forEach(s => {
       const bin = atob(s.d), u = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
-      const ok = buf => sampleBank.push({ t: s.t, f: s.f, buf });
+      const ok = buf => {
+        sampleBank.push({ t: s.t, f: s.f, buf });
+        const el = document.getElementById("sound-src");
+        if (el) el.innerText = `Sound v3: 🎙️ your recorded harmonica (${sampleBank.length} of ${SAMPLE_DATA.length} notes loaded)`;
+      };
       try {
         const p = audioCtx.decodeAudioData(u.buffer, ok, () => {});
         if (p && p.catch) p.catch(() => {});
@@ -401,13 +406,26 @@
 
   // Plays the nearest recorded note, re-pitched to the exact target. Returns false when
   // no recording is within ~4 semitones (holes 8-10), so the caller falls back to the synth.
-  function sampleVoice(freq, t, dur, dest) {
+  // A bend is the same reed played lower, and an overblow sounds the hole's draw reed,
+  // so those use that hole's own recording rather than whichever pitch is closest.
+  function nearestSample(freq, tab) {
+    if (tab) {
+      const hole = tab.replace(/[^0-9]/g, "");
+      const base = tab.includes("*") ? "-" + hole : tab.replace(/['*]/g, "");
+      const own = sampleBank.find(s => s.t === base);
+      if (own && Math.abs(Math.log2(freq / own.f)) <= 4.2 / 12) return own;
+    }
     let best = null, bd = Infinity;
     for (const s of sampleBank) {
       const d = Math.abs(Math.log2(freq / s.f));
       if (d < bd) { bd = d; best = s; }
     }
-    if (!best || bd > 4.2 / 12) return false;
+    return best && bd <= 4.2 / 12 ? best : null;
+  }
+
+  function sampleVoice(freq, t, dur, dest, tab) {
+    const best = nearestSample(freq, tab);
+    if (!best) return false;
     const src = audioCtx.createBufferSource();
     src.buffer = best.buf;
     src.playbackRate.value = freq / best.f;
@@ -427,8 +445,8 @@
     return true;
   }
 
-  function playNoteAt(freq, t, dur, dest) {
-    if (!sampleVoice(freq, t, dur, dest)) reedVoice(freq, t, dur, dest);
+  function playNoteAt(freq, t, dur, dest, tab) {
+    if (!sampleVoice(freq, t, dur, dest, tab)) reedVoice(freq, t, dur, dest);
   }
 
   function playClick(accent) {
@@ -444,7 +462,9 @@
   }
 
   function highlightTab(tab, noteName, freq, duration) {
-    document.getElementById("synth-status").innerText = `🔊 Playing ${tab} (${noteName}) — ${freq.toFixed(1)} Hz`;
+    const s = nearestSample(freq, tab);
+    const src = !s ? "synth" : (s.t === tab ? "🎙️ your recording" : `🎙️ your ${s.t}, re-pitched`);
+    document.getElementById("synth-status").innerText = `🔊 Playing ${tab} (${noteName}) — ${freq.toFixed(1)} Hz — ${src}`;
     document.querySelectorAll(".note-cell").forEach(el => {
       el.classList.toggle("playing-now", el.dataset.tab === tab);
     });
@@ -455,7 +475,7 @@
 
   function playHarmonicaNote(freq, duration = 0.5, tab = "", noteName = "") {
     unlockAudio();
-    playNoteAt(freq, audioCtx.currentTime + 0.01, duration, masterGain);
+    playNoteAt(freq, audioCtx.currentTime + 0.01, duration, masterGain, tab);
     if (tab) highlightTab(tab, noteName, freq, duration);
   }
 
@@ -502,7 +522,7 @@
         const dur = (stepMs / 1000) * 0.9;
         const name = clean;
         // Audio is scheduled now (inside the tap) so iOS plays it; the timeout only drives the highlight.
-        playNoteAt(info.f, t0 + delay / 1000, dur, bus);
+        playNoteAt(info.f, t0 + delay / 1000, dur, bus, name);
         seqTimeouts.push(setTimeout(() => highlightTab(name, info.n, info.f, dur), delay + 60));
       }
       stepIndex++;
