@@ -94,7 +94,7 @@
   <div class="brand">
     <h1>🍀 Paddy Richter C Harmonica: 30-Day Master Suite</h1>
     <p>Complete Biomechanical Syllabus • Live Web-Audio Pitch Tuner • Tab Sequence Synthesizer</p>
-    <p id="sound-src" style="color:#fde047; font-weight:700;">Sound v8: loading your recorded harmonica…</p>
+    <p id="sound-src" style="color:#fde047; font-weight:700;">Sound v9: loading your recorded harmonica…</p>
   </div>
   <div class="stats-bar">
     <div class="progress-wrap">
@@ -422,7 +422,7 @@
       const ok = buf => {
         sampleBank.push({ t: s.t, f: s.f, buf });
         const el = document.getElementById("sound-src");
-        if (el) el.innerText = `Sound v8: 🎙️ your recorded harmonica (${sampleBank.length} of ${SAMPLE_DATA.length} notes loaded)`;
+        if (el) el.innerText = `Sound v9: 🎙️ your recorded harmonica (${sampleBank.length} of ${SAMPLE_DATA.length} notes loaded)`;
       };
       try {
         const p = audioCtx.decodeAudioData(u.buffer, ok, () => {});
@@ -502,6 +502,17 @@
     }, duration * 950);
   }
 
+  function highlightChord(tabs, label, duration) {
+    const names = tabs.map(t => tabToFreq[t].n.replace(" ★", "")).join(" + ");
+    document.getElementById("synth-status").innerText = `🔊 Playing chord ${label}: ${names}`;
+    document.querySelectorAll(".note-cell").forEach(el => {
+      el.classList.toggle("playing-now", tabs.includes(el.dataset.tab));
+    });
+    setTimeout(() => {
+      tabs.forEach(t => document.querySelectorAll(`.note-cell[data-tab="${t}"]`).forEach(el => el.classList.remove("playing-now")));
+    }, duration * 950);
+  }
+
   function playHarmonicaNote(freq, duration = 0.5, tab = "", noteName = "") {
     unlockAudio();
     playNoteAt(freq, audioCtx.currentTime + 0.01, duration, masterGain, tab);
@@ -536,6 +547,23 @@
         return;
       }
       let clean = tok.replace(/\[.*?\]/g, "").replace(/\([TK]\)/g, "");
+      // Chords and tongue-blocked splits: "(+12)" = holes 1+2 blow, "(-14)" = holes 1+4 draw.
+      // Each digit is a hole that sounds; play them together.
+      const chord = clean.match(/^\(([+-])(\d{2,})\)$/);
+      if (chord) {
+        const tabs = chord[2].split("").map(h => chord[1] + h).filter(t => tabToFreq[t]);
+        if (tabs.length) {
+          const delay = stepIndex * stepMs;
+          const dur = (stepMs / 1000) * 0.9;
+          const g = audioCtx.createGain();
+          g.gain.value = 1 / Math.sqrt(tabs.length);
+          g.connect(bus);
+          tabs.forEach(t => playNoteAt(tabToFreq[t].f, t0 + delay / 1000, dur, g, t));
+          seqTimeouts.push(setTimeout(() => highlightChord(tabs, clean, dur), delay + 60));
+        }
+        stepIndex++;
+        return;
+      }
       if (clean.startsWith("(+12")) clean = "+2";
       else if (clean.startsWith("(-12")) clean = "-2";
       else if (clean.startsWith("(+14")) clean = "+4";
