@@ -274,64 +274,162 @@
     });
   }
 
-  let audioCtx = null;
+  // ---------- Audio engine ----------
+  let audioCtx = null, masterGain = null, seqGain = null, reedWave = null, noiseBuf = null;
   let seqTimeouts = [];
+  let audioUnlocked = false;
+
   function initAudio() {
-    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    if (audioCtx.state === "suspended") audioCtx.resume();
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AC();
+      const comp = audioCtx.createDynamicsCompressor();
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = 0.9;
+      masterGain.connect(comp);
+      comp.connect(audioCtx.destination);
+      // Free-reed spectrum: strong fundamental, rich low harmonics, bright but soft top.
+      const amps = [0, 1, 0.82, 0.62, 0.52, 0.4, 0.31, 0.24, 0.18, 0.13, 0.1, 0.075, 0.055, 0.04, 0.03, 0.022, 0.016];
+      reedWave = audioCtx.createPeriodicWave(new Float32Array(amps.length), new Float32Array(amps));
+      // One second of white noise for the breath component.
+      noiseBuf = audioCtx.createBuffer(1, audioCtx.sampleRate, audioCtx.sampleRate);
+      const d = noiseBuf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    if (audioCtx.state !== "running") audioCtx.resume();
+    return audioCtx;
+  }
+
+  // A short silent WAV, played once through an <audio> element. On iPhones this moves
+  // audio into the "playback" session so the ring/silent switch no longer mutes the page.
+  function silentWavUrl() {
+    const n = 800, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+    const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+    w(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); w(8, "WAVE"); w(12, "fmt ");
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, 8000, true); v.setUint32(28, 16000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    w(36, "data"); v.setUint32(40, n * 2, true);
+    return URL.createObjectURL(new Blob([buf], { type: "audio/wav" }));
+  }
+
+  // Must run inside a tap/click: iOS only lets audio start from a user gesture.
+  function unlockAudio() {
+    try { if (navigator.audioSession && !micStream) navigator.audioSession.type = "playback"; } catch (e) {}
+    initAudio();
+    if (audioUnlocked) return;
+    audioUnlocked = true;
+    try {
+      const b = audioCtx.createBuffer(1, 1, 22050);
+      const s = audioCtx.createBufferSource();
+      s.buffer = b; s.connect(audioCtx.destination); s.start(0);
+    } catch (e) {}
+    try {
+      const a = new Audio(silentWavUrl());
+      a.setAttribute("playsinline", "");
+      a.play().catch(() => {});
+    } catch (e) {}
+  }
+  ["pointerdown", "touchend", "click", "keydown"].forEach(ev =>
+    document.addEventListener(ev, unlockAudio, { capture: true, passive: true }));
+
+  // One harmonica-like note: two slightly detuned reeds, a little pitch scoop at the
+  // attack, delayed vibrato, breath noise, and a mouth/hand-cup formant.
+  function reedVoice(freq, t, dur, dest) {
+    const ctx = audioCtx;
+    const end = t + dur;
+
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, t);
+    env.gain.linearRampToValueAtTime(0.26, t + 0.035);
+    env.gain.linearRampToValueAtTime(0.2, t + Math.min(dur * 0.5, 0.16));
+    env.gain.setValueAtTime(0.2, Math.max(t + 0.04, end - 0.05));
+    env.gain.linearRampToValueAtTime(0.0001, end + 0.04);
+
+    const body = ctx.createBiquadFilter();
+    body.type = "peaking"; body.frequency.value = 1300; body.Q.value = 1.1; body.gain.value = 5;
+    const lp = ctx.createBiquadFilter();
+    lp.type = "lowpass"; lp.frequency.value = Math.min(9000, Math.max(2500, freq * 7)); lp.Q.value = 0.6;
+    body.connect(lp); lp.connect(env); env.connect(dest);
+
+    const mkReed = (detune, level) => {
+      const o = ctx.createOscillator();
+      o.setPeriodicWave(reedWave);
+      o.frequency.setValueAtTime(freq * 0.985 * detune, t);
+      o.frequency.exponentialRampToValueAtTime(freq * detune, t + 0.06);
+      const g = ctx.createGain(); g.gain.value = level;
+      o.connect(g); g.connect(body);
+      return o;
+    };
+    const r1 = mkReed(1, 0.75), r2 = mkReed(1.0035, 0.3);
+
+    const lfo = ctx.createOscillator();
+    lfo.frequency.value = 5.3;
+    const lfoAmt = ctx.createGain();
+    lfoAmt.gain.setValueAtTime(0, t);
+    lfoAmt.gain.linearRampToValueAtTime(0, t + 0.18);
+    lfoAmt.gain.linearRampToValueAtTime(freq * 0.0035, t + 0.45);
+    lfo.connect(lfoAmt); lfoAmt.connect(r1.frequency); lfoAmt.connect(r2.frequency);
+
+    const noise = ctx.createBufferSource();
+    noise.buffer = noiseBuf; noise.loop = true;
+    const nf = ctx.createBiquadFilter();
+    nf.type = "bandpass"; nf.frequency.value = Math.min(6000, freq * 2.5); nf.Q.value = 1.5;
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(0.0001, t);
+    ng.gain.linearRampToValueAtTime(0.09, t + 0.02);
+    ng.gain.linearRampToValueAtTime(0.03, t + 0.12);
+    noise.connect(nf); nf.connect(ng); ng.connect(body);
+
+    [r1, r2, lfo, noise].forEach(n => { n.start(t); n.stop(end + 0.06); });
+  }
+
+  function playClick(accent) {
+    unlockAudio();
+    const t = audioCtx.currentTime + 0.005;
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = "sine"; o.frequency.value = accent ? 1500 : 1000;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(accent ? 0.5 : 0.3, t + 0.002);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+    o.connect(g); g.connect(masterGain);
+    o.start(t); o.stop(t + 0.06);
+  }
+
+  function highlightTab(tab, noteName, freq, duration) {
+    document.getElementById("synth-status").innerText = `🔊 Playing ${tab} (${noteName}) — ${freq.toFixed(1)} Hz`;
+    document.querySelectorAll(".note-cell").forEach(el => {
+      el.classList.toggle("playing-now", el.dataset.tab === tab);
+    });
+    setTimeout(() => {
+      document.querySelectorAll(`.note-cell[data-tab="${tab}"]`).forEach(el => el.classList.remove("playing-now"));
+    }, duration * 950);
   }
 
   function playHarmonicaNote(freq, duration = 0.5, tab = "", noteName = "") {
-    initAudio();
-    const now = audioCtx.currentTime;
-    const osc1 = audioCtx.createOscillator();
-    const osc2 = audioCtx.createOscillator();
-    const filter = audioCtx.createBiquadFilter();
-    const gain = audioCtx.createGain();
-
-    osc1.type = "sawtooth";
-    osc2.type = "square";
-    osc1.frequency.setValueAtTime(freq, now);
-    osc2.frequency.setValueAtTime(freq * 1.002, now);
-
-    filter.type = "lowpass";
-    filter.frequency.setValueAtTime(freq * 3.5, now);
-
-    gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.16, now + 0.03);
-    gain.gain.setValueAtTime(0.14, now + Math.max(0.05, duration - 0.06));
-    gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
-
-    osc1.connect(filter);
-    osc2.connect(filter);
-    filter.connect(gain);
-    gain.connect(audioCtx.destination);
-
-    osc1.start(now);
-    osc2.start(now);
-    osc1.stop(now + duration);
-    osc2.stop(now + duration);
-
-    if (tab) {
-      document.getElementById("synth-status").innerText = `🔊 Playing ${tab} (${noteName}) — ${freq.toFixed(1)} Hz`;
-      document.querySelectorAll(".note-cell").forEach(el => {
-        el.classList.toggle("playing-now", el.dataset.tab === tab);
-      });
-      setTimeout(() => {
-        document.querySelectorAll(`.note-cell[data-tab="${tab}"]`).forEach(el => el.classList.remove("playing-now"));
-      }, duration * 950);
-    }
+    unlockAudio();
+    reedVoice(freq, audioCtx.currentTime + 0.01, duration, masterGain);
+    if (tab) highlightTab(tab, noteName, freq, duration);
   }
 
   function stopTabPlayback() {
     seqTimeouts.forEach(t => clearTimeout(t));
     seqTimeouts = [];
+    if (seqGain) {
+      // Notes of a tab are pre-scheduled on the audio clock; cutting their bus silences them.
+      try { seqGain.gain.setValueAtTime(0, audioCtx.currentTime); seqGain.disconnect(); } catch (e) {}
+      seqGain = null;
+    }
     document.querySelectorAll(".note-cell").forEach(el => el.classList.remove("playing-now"));
     document.getElementById("synth-status").innerText = "⏹ Tab playback stopped.";
   }
 
   function playTabString(tabStr, bpm = 85) {
     stopTabPlayback();
+    unlockAudio();
+    seqGain = audioCtx.createGain();
+    seqGain.connect(masterGain);
+    const bus = seqGain;
+    const t0 = audioCtx.currentTime + 0.06;
     const stepMs = (60 / bpm / 2) * 1000;
     const rawTokens = tabStr.replace(/\|/g, " ").trim().split(/\s+/);
     let stepIndex = 0;
@@ -353,10 +451,11 @@
       const info = tabToFreq[clean];
       if (info) {
         const delay = stepIndex * stepMs;
-        const tid = setTimeout(() => {
-          playHarmonicaNote(info.f, (stepMs / 1000) * 0.9, clean, info.n);
-        }, delay);
-        seqTimeouts.push(tid);
+        const dur = (stepMs / 1000) * 0.9;
+        const name = clean;
+        // Audio is scheduled now (inside the tap) so iOS plays it; the timeout only drives the highlight.
+        reedVoice(info.f, t0 + delay / 1000, dur, bus);
+        seqTimeouts.push(setTimeout(() => highlightTab(name, info.n, info.f, dur), delay + 60));
       }
       stepIndex++;
     });
@@ -384,8 +483,9 @@
       return;
     }
     try {
+      try { if (navigator.audioSession) navigator.audioSession.type = "play-and-record"; } catch (e) {}
       initAudio();
-      micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
       const source = audioCtx.createMediaStreamSource(micStream);
       analyser = audioCtx.createAnalyser();
       analyser.fftSize = 2048;
@@ -597,8 +697,7 @@
     beatCount = 0;
     btn.innerText = "⏹ Stop Click"; btn.classList.add("active");
     const click = () => {
-      const f = (beatCount % 4 === 0) ? 1200 : 800;
-      playHarmonicaNote(f, 0.04);
+      playClick(beatCount % 4 === 0);
       beatCount++;
     };
     click();
